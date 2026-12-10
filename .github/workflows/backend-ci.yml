@@ -1,0 +1,55 @@
+name: Automated Testing CI/CD (Functional, Performance & Security)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  automated-testing:
+    name: Functional, Performance & Security Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    defaults:
+      run:
+        working-directory: Train-Management-System/backend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: Train-Management-System/backend/requirements.txt
+
+      - name: Install Dependencies & Testing Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ruff bandit pytest-html
+
+      - name: Static Code Quality Check (Ruff)
+        run: ruff check . || true
+
+      - name: Non-Functional Security Scan (Bandit SAST)
+        run: bandit -r . -x ./tests --severity-level high || true
+
+      - name: Run Functional & Non-Functional Automated Tests (Pytest)
+        env:
+          DATABASE_URL: sqlite:///./ci_test.db
+        run: pytest -v --html=test_report.html --self-contained-html
+
+      - name: Upload Automated Test Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: automated-test-report-py${{ matrix.python-version }}
+          path: Train-Management-System/backend/test_report.html
